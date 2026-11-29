@@ -62,9 +62,22 @@ def main(argv: list[str] | None = None) -> int:
         rest = [a for a in args if a != "--daemon"]
         return daemon_main(rest)
 
-    # Default: GUI launcher
-    from buddy_bridge.launcher import main as launcher_main
-    launcher_main()
+    # Default: GUI launcher. Never fail silently — show a MessageBox on error.
+    try:
+        from buddy_bridge.launcher import main as launcher_main
+        launcher_main()
+    except Exception as exc:
+        import traceback
+        detail = traceback.format_exc()
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(
+                None, f"启动失败：{exc}\n\n{detail[-800:]}",
+                "WorkBuddy 桌宠桥接 · 启动错误", 0x00000010,
+            )
+        except Exception:
+            print(detail, file=sys.stderr)
+        return 1
     return 0
 
 
