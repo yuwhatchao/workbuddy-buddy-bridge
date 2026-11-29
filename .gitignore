@@ -1,0 +1,8 @@
+.pio/
+.vscode/
+.DS_Store
+data/
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]

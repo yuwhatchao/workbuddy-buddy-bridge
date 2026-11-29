@@ -1,0 +1,5 @@
+# Desktop-side dependencies for the WorkBuddy Hardware Buddy bridge.
+# Install with: python -m pip install -r workbuddy/requirements.txt
+pyserial>=3.5
+bleak>=0.22
+mcp>=1.0
