@@ -42,9 +42,16 @@ def _read_state(path: Path) -> Dict[str, Any]:
         return {}
 
 
+def _default_runtime_dir() -> Path:
+    """Writable runtime dir next to the exe (or next to the source in dev)."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    here = Path(__file__).resolve().parent.parent
+    here = _default_runtime_dir()
     parser.add_argument("--state", type=Path, default=here / "state.json")
     parser.add_argument("--messages", type=Path, default=here / "messages.jsonl")
     parser.add_argument("--prefer", choices=("ble", "serial"), default="ble")

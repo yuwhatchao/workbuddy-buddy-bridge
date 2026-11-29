@@ -4,6 +4,18 @@
 
 **固件不用改。** 原项目固件原生支持 BLE 和 USB 串口两条输入通道，都解析同一套 JSON 行协议。桥接层只需要把状态写进去。
 
+## ⚡ 最简单：双击 exe 一键配置（Windows）
+
+`dist/WorkBuddyBuddyBridge.exe` 是打包好的单文件程序，**电脑上不需要装 Python 或任何依赖**。
+
+1. 双击 `WorkBuddyBuddyBridge.exe`，弹出配置窗口。
+2. 点「**一键配置**」——自动把 `~/.workbuddy/mcp.json` 指向这个 exe 本身（以 `--mcp` 模式运行），并保留你已有的其他 MCP server 配置。
+3. 按提示到 WorkBuddy 的连接器管理页，对 `buddy-bridge` 点一次 **Trust（信任）**。
+
+完成后 WorkBuddy 需要驱动桌宠时会自动拉起这个 exe，无需你再做任何事。窗口里还有「测试连接」「查看配置」「移除配置」按钮。
+
+> 自己重新打包：`workbuddy\build.bat`（需要 Python + `pip install -r requirements.txt`，并额外装 `pyinstaller`）。
+
 ## 工作原理
 
 ```

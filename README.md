@@ -8,6 +8,16 @@
   <img src="docs/device.jpg" alt="M5StickC Plus running the buddy firmware" width="500">
 </p>
 
+## ⚡ 一键配置（Windows，推荐）
+
+不想碰命令行？直接下载/双击 **`workbuddy/dist/WorkBuddyBuddyBridge.exe`**：
+
+1. 双击打开，弹出配置窗口。
+2. 点「**一键配置**」——自动把 WorkBuddy 的 `mcp.json` 指向这个 exe 自身，并保留你已有的其他 MCP server。
+3. 到 WorkBuddy 的连接器管理页对新出现的 `buddy-bridge` 点一次 **Trust**。
+
+exe 内已打包全部依赖（Python、串口/BLE、MCP SDK），**电脑上无需安装 Python**。它同时是 MCP server：WorkBuddy 调用工具时会自动以 `--mcp` 模式拉起。也可用命令行 `WorkBuddyBuddyBridge.exe --configure` / `--selftest` / `--daemon`。想自己重新构建见 `workbuddy/build.bat`。
+
 ## 工作原理
 
 ```
