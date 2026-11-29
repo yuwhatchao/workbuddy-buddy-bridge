@@ -32,7 +32,7 @@ WS_CHILD = 0x40000000
 WS_VISIBLE = 0x10000000
 WS_VSCROLL = 0x00200000
 WS_OVERLAPPEDWINDOW = 0x00CF0000
-CW_USEDEFAULT = 0x80000000
+CW_USEDEFAULT = -2147483648  # 0x80000000 as signed 32-bit (ctypes-safe)
 DEFAULT_GUI_FONT = 17
 MB_OK = 0x00000000
 MB_ICONINFO = 0x00000040
@@ -45,6 +45,7 @@ EM_REPLACESEL = 0x00CB
 
 user32 = ctypes.windll.user32
 kernel32 = ctypes.windll.kernel32
+gdi32 = ctypes.windll.gdi32
 
 # --- Control IDs -----------------------------------------------------------
 ID_CONFIGURE = 1001
@@ -74,8 +75,20 @@ def _append_log(hwnd, text: str) -> None:
     user32.SendMessageW(hwnd, EM_REPLACESEL, 0, text + "\r\n")
 
 
+# --- Win32 types ----------------------------------------------------------
+# Some Python builds (including the bundled 3.13 here) omit HCURSOR from
+# ctypes.wintypes. Define pointer-sized handles ourselves so the GUI works
+# on every Windows Python without depending on wintypes aliases.
+class HANDLE(ctypes.c_void_p):
+    """Pointer-sized handle kept as a ctypes object (never a truncated int)."""
+
+
+HWND = HINSTANCE = HICON = HCURSOR = HBRUSH = HGDIOBJ = HANDLE
+ATOM = ctypes.c_ushort
+LRESULT = ctypes.c_ssize_t
+
 # WNDPROC signature (LRESULT is pointer-sized)
-WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT,
+WNDPROC = ctypes.WINFUNCTYPE(LRESULT, HWND, wintypes.UINT,
                              wintypes.WPARAM, wintypes.LPARAM)
 
 
@@ -86,25 +99,51 @@ class WNDCLASSEXW(ctypes.Structure):
         ("lpfnWndProc", WNDPROC),
         ("cbClsExtra", ctypes.c_int),
         ("cbWndExtra", ctypes.c_int),
-        ("hInstance", wintypes.HINSTANCE),
-        ("hIcon", wintypes.HICON),
-        ("hCursor", wintypes.HCURSOR),
-        ("hbrBackground", wintypes.HBRUSH),
+        ("hInstance", HINSTANCE),
+        ("hIcon", HICON),
+        ("hCursor", HCURSOR),
+        ("hbrBackground", HBRUSH),
         ("lpszMenuName", wintypes.LPCWSTR),
         ("lpszClassName", wintypes.LPCWSTR),
-        ("hIconSm", wintypes.HICON),
+        ("hIconSm", HICON),
     ]
 
 
 class MSG(ctypes.Structure):
     _fields_ = [
-        ("hwnd", wintypes.HWND),
+        ("hwnd", HWND),
         ("message", wintypes.UINT),
         ("wParam", wintypes.WPARAM),
         ("lParam", wintypes.LPARAM),
         ("time", wintypes.DWORD),
         ("pt", wintypes.POINT),
     ]
+
+
+# ctypes defaults restype to c_int, which silently truncates 64-bit handles.
+for _fn, _restype in (
+    (user32.MessageBoxW, ctypes.c_int),
+    (user32.SetWindowTextW, ctypes.c_int),
+    (user32.GetWindowTextLengthW, ctypes.c_int),
+    (user32.SendMessageW, LRESULT),
+    (user32.RegisterClassExW, ATOM),
+    (user32.CreateWindowExW, HWND),
+    (gdi32.GetStockObject, HGDIOBJ),
+    (user32.ShowWindow, ctypes.c_int),
+    (user32.UpdateWindow, ctypes.c_int),
+    (user32.GetMessageW, ctypes.c_int),
+    (user32.TranslateMessage, ctypes.c_int),
+    (user32.DispatchMessageW, LRESULT),
+    (user32.DefWindowProcW, LRESULT),
+    (kernel32.GetModuleHandleW, HINSTANCE),
+    (kernel32.GetLastError, wintypes.DWORD),
+):
+    _fn.restype = _restype
+
+# Callback arguments arrive as Python ints; declare these explicitly or
+# 64-bit LPARAM/WPARAM values get truncated to 32 bits.
+user32.DefWindowProcW.argtypes = [HWND, wintypes.UINT, wintypes.WPARAM,
+                                  wintypes.LPARAM]
 
 
 @WNDPROC
@@ -127,7 +166,7 @@ class Launcher:
         self.hwnd = None
         self.controls = {}
         self._class_name = "WorkBuddyBuddyBridge"
-        self._font = user32.GetStockObject(DEFAULT_GUI_FONT)
+        self._font = gdi32.GetStockObject(DEFAULT_GUI_FONT)
 
     # -- construction -------------------------------------------------------
     def _control(self, cls: str, text: str, cid: int,
@@ -147,10 +186,10 @@ class Launcher:
         wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
         wc.lpfnWndProc = _wnd_proc
         wc.hInstance = kernel32.GetModuleHandleW(None)
-        wc.hbrBackground = ctypes.c_void_p(6)  # COLOR_WINDOW + 1
+        wc.hbrBackground = HANDLE(6)  # COLOR_WINDOW + 1
         wc.lpszClassName = self._class_name
         if not user32.RegisterClassExW(ctypes.byref(wc)):
-            err = ctypes.get_last_error()
+            err = kernel32.GetLastError()
             if err != 1410:  # ERROR_CLASS_ALREADY_EXISTS
                 raise ctypes.WinError(err)
 
@@ -160,7 +199,7 @@ class Launcher:
             None, None, kernel32.GetModuleHandleW(None), None,
         )
         if not self.hwnd:
-            raise ctypes.WinError()
+            raise ctypes.WinError(kernel32.GetLastError())
 
         self._control("Static", "WorkBuddy 桌宠桥接", 2003, 24, 22, 560, 32)
         self._control("Static",

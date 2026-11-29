@@ -33,6 +33,11 @@ def _selftest() -> int:
             print(f"{name}=ok")
         except Exception as exc:
             print(f"{name}=MISSING ({exc})")
+    try:
+        __import__("buddy_bridge.launcher")
+        print("launcher=ok")
+    except Exception as exc:
+        print(f"launcher=ERROR ({exc})")
     print(f"configured={config.is_configured()}")
     print(f"config_path={config.mcp_config_path()}")
     return 0
@@ -64,6 +69,13 @@ def main(argv: list[str] | None = None) -> int:
 
     # Default: GUI launcher. Never fail silently — show a MessageBox on error.
     try:
+        # Double-clicking the exe opens a console window too; hide it in GUI mode.
+        # MCP/daemon modes keep their console and are unaffected.
+        try:
+            import ctypes
+            ctypes.windll.kernel32.FreeConsole()
+        except Exception:
+            pass
         from buddy_bridge.launcher import main as launcher_main
         launcher_main()
     except Exception as exc:
